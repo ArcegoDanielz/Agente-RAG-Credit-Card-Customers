@@ -1,0 +1,8 @@
+.env*
+!.env.example
+**/secrets.toml
+!**/secrets.toml.exemplo
+__pycache__/
+*.pyc
+.venv/
+venv/
