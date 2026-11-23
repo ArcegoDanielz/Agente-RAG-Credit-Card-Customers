@@ -203,7 +203,7 @@ def prever(entrada: dict) -> dict:
         "previsao": round(valor, 2),
         "unidade": UNIDADE_ALVO,
         "erro_medio_do_modelo_MAE": mae,
-        "faixa_tipica_previsao_mais_menos_MAE": [round(valor - mae, 2), round(valor + mae, 2)],
+        "faixa_tipica_previsao_mais_menos_MAE": [round(max(0.0, valor - mae), 2), round(valor + mae, 2)],
         "r2_teste": float(METRICAS["r2_teste"]),
     }
 
