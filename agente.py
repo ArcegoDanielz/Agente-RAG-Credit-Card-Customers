@@ -1,5 +1,5 @@
 """
-O AGENTE, escrito por nós (sem function calling automático e sem a API de agentes do Gemini).
+O agente sobre clientes de cartão de crédito, escrito por nós (sem function calling automático e sem a API de agentes do Gemini).
 
 Cada mensagem passa por um pipeline com etapas explícitas:
 
@@ -149,8 +149,8 @@ def _numeros_do_contexto(obj) -> list[float]:
 
 def verificar(resposta: str, contexto: dict, textos_confiaveis: list[str]) -> list[float]:
     """Devolve os números da resposta que NÃO aparecem no contexto nem nos textos confiáveis.
-    Tolerância: 1% para números inteiros ("R$ 3.600") e 0,2% para números com casas ("R$ 3.600,00").
-    Inteiros pequenos (< 10) sem % são ignorados: aparecem demais ("2 quartos", "5 casos")."""
+    Tolerância: 1% para números inteiros ("USD 3.600") e 0,2% para números com casas ("USD 3.600,00").
+    Inteiros pequenos (< 10) sem % são ignorados: aparecem demais ("2 grupos", "5 casos")."""
     conhecidos = _numeros_do_contexto(contexto) + [v for t in textos_confiaveis for v, _, _ in _numeros_do_texto(t)]
     suspeitos = []
     for n, casas, pct in _numeros_do_texto(resposta):
@@ -174,8 +174,9 @@ def responder(mensagem: str, historico: list[dict]) -> dict:
     etapas.append(f"interpretação: {intencao}")
 
     if intencao == "fora_escopo":
-        return {"resposta": "Posso ajudar só com perguntas sobre este dataset e o modelo de previsão. "
-                            "Quer saber algo sobre os dados ou estimar um caso?", "etapas": etapas}
+        return {"resposta": "Posso ajudar com perguntas sobre os dados de clientes de cartão de crédito "
+                            "ou estimar o limite de crédito de um cliente. Quer saber algo sobre o dataset "
+                            "ou fazer uma estimativa?", "etapas": etapas}
 
     contexto = {"metricas_do_modelo": {k: v for k, v in F.METRICAS.items() if k != "sklearn_version"}}
     trechos = RECUPERADOR.buscar(info["busca"])                               # 2
