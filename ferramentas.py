@@ -1,16 +1,4 @@
-"""
-Dados e modelo do grupo: tudo o que é DETERMINÍSTICO (não usa o Gemini).
 
-O agente (agente.py) decide QUANDO usar cada função; aqui fica O QUE cada uma faz:
-  - prever(entrada)              -> roda o modelo .joblib
-  - casos_semelhantes(entrada)   -> busca casos reais parecidos no dataset (validação)
-  - estatisticas(coluna, grupo)  -> números exatos do dataset (pandas)
-
-ADAPTEM ao trabalho de vocês: ALVO, NUMERICAS, CATEGORICAS, ATRIBUTOS, as regras de
-_regras_do_dominio() e os textos. Retornem sempre dicts com tipos nativos (float, int,
-str, list, dict): numpy.int64, NaN e DataFrame quebram a resposta em JSON.
-CLASSIFICAÇÃO: usem exemplo_classificacao/ferramentas_classificacao.py como base.
-"""
 import json
 import logging
 import math
@@ -29,18 +17,38 @@ METRICAS = json.loads((BASE / "modelo" / "metricas.json").read_text(encoding="ut
 DF = pd.read_csv(BASE / "dados" / "dataset_legivel.csv")
 
 TAREFA = "regressao"                                   # "regressao" ou "classificacao"
-ALVO = "aluguel"                                       # coluna-alvo do SEU dataset
-NUMERICAS = ["area_m2", "quartos", "vagas"]            # entradas numéricas do modelo
-CATEGORICAS = ["bairro"]                               # entradas categóricas do modelo
-UNIDADE_ALVO = "R$ por mês"
+ALVO = "Credit_Limit"                                  # coluna-alvo do SEU dataset
+NUMERICAS = ["Total_Trans_Amt", "Total_Trans_Ct", "Total_Ct_Chng_Q4_Q1", "Months_on_book"]
+CATEGORICAS = ["Card_Category", "Income_Category", "Gender", "Marital_Status"]   # a 1ª filtra os casos semelhantes
+UNIDADE_ALVO = "US$ (limite de crédito)"
 
 # Descrição de cada atributo de entrada: o agente usa isto para extrair os valores da conversa
 # e para perguntar o que falta. tipo: "numero", "inteiro" ou "texto".
 ATRIBUTOS = {
-    "area_m2": {"tipo": "numero", "descricao": "área do imóvel em metros quadrados"},
-    "quartos": {"tipo": "inteiro", "descricao": "número de quartos"},
-    "vagas": {"tipo": "inteiro", "descricao": "número de vagas de garagem"},
-    "bairro": {"tipo": "texto", "descricao": "bairro do imóvel"},
+    "Total_Trans_Amt": {"tipo": "numero", "descricao": "valor total gasto em transações nos últimos 12 meses (US$)"},
+    "Total_Trans_Ct": {"tipo": "inteiro", "descricao": "número total de transações nos últimos 12 meses"},
+    "Total_Ct_Chng_Q4_Q1": {"tipo": "numero", "descricao": "variação do número de transações do 4º para o 1º trimestre (razão; 1 = estável, abaixo de 1 = queda)"},
+    "Months_on_book": {"tipo": "inteiro", "descricao": "meses de relacionamento do cliente com o banco"},
+    "Card_Category": {"tipo": "texto", "descricao": "categoria do cartão (Blue, Silver, Gold, Platinum)"},
+    "Income_Category": {"tipo": "texto", "descricao": "faixa de renda anual do cliente (US$)"},
+    "Gender": {"tipo": "texto", "descricao": "gênero do cliente (M = masculino, F = feminino)"},
+    "Marital_Status": {"tipo": "texto", "descricao": "estado civil (Married, Single, Divorced, Unknown)"},
+}
+
+# Sinônimos em português -> valor exato do CSV (o texto digitado é normalizado: sem acento, minúsculo).
+SINONIMOS = {
+    "Gender": {"feminino": "F", "mulher": "F", "fem": "F", "masculino": "M", "homem": "M", "masc": "M"},
+    "Marital_Status": {"casado": "Married", "casada": "Married", "solteiro": "Single", "solteira": "Single",
+                       "divorciado": "Divorced", "divorciada": "Divorced", "desconhecido": "Unknown",
+                       "nao informado": "Unknown"},
+    "Card_Category": {"azul": "Blue", "cartao azul": "Blue", "prata": "Silver", "cartao prata": "Silver",
+                      "ouro": "Gold", "cartao ouro": "Gold", "platina": "Platinum", "cartao platina": "Platinum"},
+    "Income_Category": {"menos de 40k": "Less than $40K", "menos de 40 mil": "Less than $40K",
+                        "40k a 60k": "$40K - $60K", "40 a 60 mil": "$40K - $60K",
+                        "60k a 80k": "$60K - $80K", "60 a 80 mil": "$60K - $80K",
+                        "80k a 120k": "$80K - $120K", "80 a 120 mil": "$80K - $120K",
+                        "120k+": "$120K +", "mais de 120k": "$120K +", "mais de 120 mil": "$120K +",
+                        "nao informado": "Unknown", "desconhecido": "Unknown"},
 }
 
 if METRICAS.get("sklearn_version") != sklearn.__version__:
@@ -61,7 +69,11 @@ def _nativo(v):
 
 CATEGORIAS = {col: {_norm(v): _nativo(v) for v in DF[col].dropna().unique()} for col in CATEGORICAS}
 for col in CATEGORICAS:                                 # o agente mostra as opções válidas
-    ATRIBUTOS[col]["valores"] = sorted(str(v) for v in CATEGORIAS[col].values())
+    ATRIBUTOS[col]["valores"] = sorted(str(v) for v in set(CATEGORIAS[col].values()))
+for col, mapa in SINONIMOS.items():                     # sinônimos em português apontam para o valor do CSV
+    for apelido, valor in mapa.items():
+        if _norm(valor) in CATEGORIAS[col]:
+            CATEGORIAS[col][_norm(apelido)] = CATEGORIAS[col][_norm(valor)]
 FAIXAS = {col: (float(DF[col].min()), float(DF[col].max())) for col in NUMERICAS}
 DESVIOS = {col: float(DF[col].std()) or 1.0 for col in NUMERICAS}
 COLUNAS_CONSULTA = NUMERICAS + [ALVO]                   # colunas que estatisticas() aceita
@@ -115,12 +127,20 @@ def faltando(entrada: dict) -> list[str]:
 
 
 def _regras_do_dominio(e: dict) -> list[str]:
-    """Valores IMPOSSÍVEIS no mundo real -> erro (não prevê). ADAPTEM ao seu domínio."""
+    """Valores IMPOSSÍVEIS no mundo real -> erro (não prevê)."""
     erros = []
-    if e["area_m2"] <= 0:
-        erros.append("a área precisa ser maior que zero")
-    if e["quartos"] < 0 or e["vagas"] < 0:
-        erros.append("quartos e vagas não podem ser negativos")
+    if e["Total_Trans_Amt"] < 0:
+        erros.append("o valor total transacionado não pode ser negativo")
+    if e["Total_Trans_Ct"] < 0:
+        erros.append("o número de transações não pode ser negativo")
+    if e["Total_Ct_Chng_Q4_Q1"] < 0:
+        erros.append("a variação de transações (Q4/Q1) é uma razão e não pode ser negativa")
+    if e["Months_on_book"] < 0:
+        erros.append("os meses de relacionamento não podem ser negativos")
+    elif e["Months_on_book"] > 720:
+        erros.append("meses de relacionamento acima de 720 (60 anos) não são plausíveis")
+    if e["Total_Trans_Ct"] > 0 and e["Total_Trans_Amt"] == 0:
+        erros.append("há transações, mas o valor total transacionado é zero")
     return erros
 
 

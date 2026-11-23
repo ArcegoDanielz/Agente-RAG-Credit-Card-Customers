@@ -1,67 +1,67 @@
 [
-  {
-    "entrada": {
-      "Total_Trans_Amt": 3734,
-      "Total_Trans_Ct": 64,
-      "Total_Ct_Chng_Q4_Q1": 0.882,
-      "Months_on_book": 39,
-      "Card_Category": "Blue",
-      "Income_Category": "Less than $40K",
-      "Gender": "F",
-      "Marital_Status": "Single"
-    },
-    "previsao_no_treino": 3188.043076553191
+ {
+  "entrada": {
+   "Total_Trans_Amt": 3734,
+   "Total_Trans_Ct": 64,
+   "Total_Ct_Chng_Q4_Q1": 0.882,
+   "Months_on_book": 39,
+   "Card_Category": "Blue",
+   "Income_Category": "Less than $40K",
+   "Gender": "F",
+   "Marital_Status": "Single"
   },
-  {
-    "entrada": {
-      "Total_Trans_Amt": 4010,
-      "Total_Trans_Ct": 79,
-      "Total_Ct_Chng_Q4_Q1": 0.717,
-      "Months_on_book": 53,
-      "Card_Category": "Blue",
-      "Income_Category": "Less than $40K",
-      "Gender": "M",
-      "Marital_Status": "Single"
-    },
-    "previsao_no_treino": 3833.3166503280654
+  "previsao_no_treino": 3188.043076553191
+ },
+ {
+  "entrada": {
+   "Total_Trans_Amt": 4010,
+   "Total_Trans_Ct": 79,
+   "Total_Ct_Chng_Q4_Q1": 0.717,
+   "Months_on_book": 53,
+   "Card_Category": "Blue",
+   "Income_Category": "Less than $40K",
+   "Gender": "M",
+   "Marital_Status": "Single"
   },
-  {
-    "entrada": {
-      "Total_Trans_Amt": 4727,
-      "Total_Trans_Ct": 67,
-      "Total_Ct_Chng_Q4_Q1": 0.914,
-      "Months_on_book": 36,
-      "Card_Category": "Blue",
-      "Income_Category": "Less than $40K",
-      "Gender": "F",
-      "Marital_Status": "Divorced"
-    },
-    "previsao_no_treino": 3212.7266041706007
+  "previsao_no_treino": 3833.3166503280654
+ },
+ {
+  "entrada": {
+   "Total_Trans_Amt": 4727,
+   "Total_Trans_Ct": 67,
+   "Total_Ct_Chng_Q4_Q1": 0.914,
+   "Months_on_book": 36,
+   "Card_Category": "Blue",
+   "Income_Category": "Less than $40K",
+   "Gender": "F",
+   "Marital_Status": "Divorced"
   },
-  {
-    "entrada": {
-      "Total_Trans_Amt": 4973,
-      "Total_Trans_Ct": 74,
-      "Total_Ct_Chng_Q4_Q1": 0.85,
-      "Months_on_book": 36,
-      "Card_Category": "Blue",
-      "Income_Category": "$40K - $60K",
-      "Gender": "M",
-      "Marital_Status": "Divorced"
-    },
-    "previsao_no_treino": 4996.587017744365
+  "previsao_no_treino": 3212.726604170601
+ },
+ {
+  "entrada": {
+   "Total_Trans_Amt": 4973,
+   "Total_Trans_Ct": 74,
+   "Total_Ct_Chng_Q4_Q1": 0.85,
+   "Months_on_book": 36,
+   "Card_Category": "Blue",
+   "Income_Category": "$40K - $60K",
+   "Gender": "M",
+   "Marital_Status": "Divorced"
   },
-  {
-    "entrada": {
-      "Total_Trans_Amt": 1454,
-      "Total_Trans_Ct": 35,
-      "Total_Ct_Chng_Q4_Q1": 0.522,
-      "Months_on_book": 33,
-      "Card_Category": "Blue",
-      "Income_Category": "$80K - $120K",
-      "Gender": "M",
-      "Marital_Status": "Single"
-    },
-    "previsao_no_treino": 14231.544245969693
-  }
+  "previsao_no_treino": 4996.587017744365
+ },
+ {
+  "entrada": {
+   "Total_Trans_Amt": 1454,
+   "Total_Trans_Ct": 35,
+   "Total_Ct_Chng_Q4_Q1": 0.522,
+   "Months_on_book": 33,
+   "Card_Category": "Blue",
+   "Income_Category": "$80K - $120K",
+   "Gender": "M",
+   "Marital_Status": "Single"
+  },
+  "previsao_no_treino": 14231.544245969695
+ }
 ]
