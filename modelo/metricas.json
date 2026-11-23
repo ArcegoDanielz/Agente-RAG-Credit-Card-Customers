@@ -1,6 +1,42 @@
 {
-  "modelo": "KNN (k=7, weights=distance)",
-  "r2_teste": 0.944,
-  "mae_teste": 247.5,
+  "modelo": "MLP",
+  "parametros": {
+    "reg__alpha": 0.01,
+    "reg__hidden_layer_sizes": [
+      50,
+      50
+    ]
+  },
+  "atributos": [
+    "Total_Trans_Amt",
+    "Total_Trans_Ct",
+    "Total_Ct_Chng_Q4_Q1",
+    "Months_on_book",
+    "Card_Category",
+    "Income_Category",
+    "Gender",
+    "Marital_Status"
+  ],
+  "r2_teste": 0.581,
+  "mae_teste": 3942.3,
+  "rmse_teste": 5891.16,
+  "r2_validacao_cruzada": 0.578,
+  "comparacao_teste": {
+    "Regressão Linear Múltipla": {
+      "r2": 0.563,
+      "mae": 4096.79,
+      "rmse": 6013.2
+    },
+    "KNN": {
+      "r2": 0.537,
+      "mae": 4125.92,
+      "rmse": 6189.2
+    },
+    "MLP": {
+      "r2": 0.581,
+      "mae": 3942.3,
+      "rmse": 5891.16
+    }
+  },
   "sklearn_version": "1.9.1"
 }

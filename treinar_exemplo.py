@@ -1,67 +1,107 @@
 """
-EXEMPLO DIDÁTICO (opcional: modelo/ e dados/ já vêm prontos no kit) — gera um dataset sintético de aluguel de imóveis e treina um
-Pipeline (pré-processamento + KNN) só para o kit funcionar "de fábrica".
+Treino do modelo do agente (Credit Card Customers) - alvo: Credit_Limit (regressão).
 
-No trabalho de vocês, SUBSTITUAM este script pelo código do Trabalho Prático
-anterior: o mesmo dataset limpo, o mesmo Pipeline e o melhor modelo encontrado
-no GridSearchCV, salvo com joblib.dump(...) em modelo/modelo.joblib.
+Rodar na raiz do projeto, dentro do ambiente do kit (mesmas versões do requirements.txt):
+    python treinar.py
+
+Lê  : dados/dataset_legivel.csv (formato legível, sem codificar nem escalar)
+Gera: modelo/modelo.joblib, modelo/metricas.json, modelo/amostra_conferencia.json
 """
 import json
+from pathlib import Path
+
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
 import sklearn
 from sklearn.compose import ColumnTransformer
-from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.neighbors import KNeighborsRegressor
+from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.metrics import mean_absolute_error, r2_score
 
+BASE = Path(__file__).parent
 SEED = 42
-rng = np.random.default_rng(SEED)
-n = 1500
-bairros = ["Centro", "Efapi", "Passo dos Fortes", "Presidente Médici", "Jardim Itália"]
-fator = {"Centro": 1.35, "Efapi": 0.85, "Passo dos Fortes": 1.0, "Presidente Médici": 0.9, "Jardim Itália": 1.2}
+ALVO = "Credit_Limit"
+NUMERICAS = ["Total_Trans_Amt", "Total_Trans_Ct", "Total_Ct_Chng_Q4_Q1", "Months_on_book"]
+CATEGORICAS = ["Card_Category", "Income_Category", "Gender", "Marital_Status"]
+ATRIBUTOS = NUMERICAS + CATEGORICAS
 
-df = pd.DataFrame({
-    "area_m2": rng.uniform(30, 220, n).round(0),
-    "quartos": rng.integers(1, 5, n),
-    "vagas": rng.integers(0, 3, n),
-    "bairro": rng.choice(bairros, n),
-})
-df["aluguel"] = (
-    (18 * df["area_m2"] + 250 * df["quartos"] + 180 * df["vagas"]) * df["bairro"].map(fator)
-    + rng.normal(0, 250, n)
-).round(0)
-
-df.to_csv("dados/dataset_legivel.csv", index=False)
-
-X, y = df.drop(columns="aluguel"), df["aluguel"]
+df = pd.read_csv(BASE / "dados" / "dataset_legivel.csv")
+X, y = df[ATRIBUTOS], df[ALVO]
 X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=0.2, random_state=SEED)
 
-prep = ColumnTransformer([
-    ("num", StandardScaler(), ["area_m2", "quartos", "vagas"]),
-    ("cat", OneHotEncoder(handle_unknown="ignore"), ["bairro"]),
-])
-modelo = Pipeline([("prep", prep), ("reg", KNeighborsRegressor(n_neighbors=7, weights="distance"))])
-modelo.fit(X_tr, y_tr)
 
-prev = modelo.predict(X_te)
+def novo_pipeline(regressor):
+    prep = ColumnTransformer([
+        ("num", StandardScaler(), NUMERICAS),
+        ("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=False), CATEGORICAS),
+    ])
+    return Pipeline([("prep", prep), ("reg", regressor)])
+
+
+candidatos = {
+    "Regressão Linear Múltipla": (
+        LinearRegression(),
+        {"reg__fit_intercept": [True, False], "reg__positive": [False, True]},
+    ),
+    "KNN": (
+        KNeighborsRegressor(),
+        {"reg__n_neighbors": [5, 7, 9, 11, 15, 21], "reg__weights": ["uniform", "distance"],
+         "reg__metric": ["euclidean", "manhattan"]},
+    ),
+    "MLP": (
+        MLPRegressor(random_state=SEED, max_iter=1000, early_stopping=True),
+        {"reg__hidden_layer_sizes": [(100,), (50, 50)], "reg__alpha": [0.01]},
+    ),
+}
+
+resultados = {}
+for nome, (reg, grade) in candidatos.items():
+    gs = GridSearchCV(novo_pipeline(reg), grade, cv=5, scoring="r2", n_jobs=-1).fit(X_tr, y_tr)
+    p = gs.predict(X_te)
+    resultados[nome] = {
+        "grid": gs, "cv_r2": float(gs.best_score_),
+        "r2": float(r2_score(y_te, p)), "mae": float(mean_absolute_error(y_te, p)),
+        "rmse": float(np.sqrt(mean_squared_error(y_te, p))), "params": gs.best_params_,
+    }
+    r = resultados[nome]
+    print(f"{nome:28s} cv R²={r['cv_r2']:.4f} | teste R²={r['r2']:.4f} MAE={r['mae']:.2f} "
+          f"RMSE={r['rmse']:.2f} | {gs.best_params_}")
+
+melhor = max(resultados, key=lambda n: resultados[n]["cv_r2"])
+final = resultados[melhor]["grid"].best_estimator_
+print("\nModelo final (melhor na validação cruzada):", melhor)
+
+(BASE / "modelo").mkdir(exist_ok=True)
+joblib.dump(final, BASE / "modelo" / "modelo.joblib")
+
+r = resultados[melhor]
 metricas = {
-    "modelo": "KNN (k=7, weights=distance)",
-    "r2_teste": round(float(r2_score(y_te, prev)), 3),
-    "mae_teste": round(float(mean_absolute_error(y_te, prev)), 2),
+    "modelo": melhor,
+    "parametros": {k: (list(v) if isinstance(v, tuple) else v) for k, v in r["params"].items()},
+    "atributos": ATRIBUTOS,
+    "r2_teste": round(r["r2"], 3),
+    "mae_teste": round(r["mae"], 2),
+    "rmse_teste": round(r["rmse"], 2),
+    "r2_validacao_cruzada": round(r["cv_r2"], 3),
+    "comparacao_teste": {n: {"r2": round(v["r2"], 3), "mae": round(v["mae"], 2),
+                             "rmse": round(v["rmse"], 2)} for n, v in resultados.items()},
     "sklearn_version": sklearn.__version__,
 }
-joblib.dump(modelo, "modelo/modelo.joblib")
-MODELO_FINAL = modelo
-# Amostra para conferir a PONTE legível -> modelo (ferramentas.conferir_transformacao):
-# 5 linhas de teste em formato LEGÍVEL + a previsão que o modelo deu aqui, no treino.
-amostra = [{"entrada": {k: (v.item() if hasattr(v, "item") else v) for k, v in linha.items()},
-            "previsao_no_treino": (p.item() if hasattr(p, "item") else p)}
-           for (_, linha), p in zip(X_te.head(5).iterrows(), MODELO_FINAL.predict(X_te.head(5)))]
-json.dump(amostra, open("modelo/amostra_conferencia.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+(BASE / "modelo" / "metricas.json").write_text(
+    json.dumps(metricas, ensure_ascii=False, indent=2), encoding="utf-8")
 
-json.dump(metricas, open("modelo/metricas.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
-print(metricas)
+# Amostra para conferir a PONTE legível -> modelo: 5 linhas de teste (formato legível)
+# + a previsão que o modelo deu aqui, no treino.
+amostra = [
+    {"entrada": {k: (v.item() if hasattr(v, "item") else v) for k, v in linha.items()},
+     "previsao_no_treino": float(p)}
+    for (_, linha), p in zip(X_te.head(5).iterrows(), final.predict(X_te.head(5)))
+]
+(BASE / "modelo" / "amostra_conferencia.json").write_text(
+    json.dumps(amostra, ensure_ascii=False, indent=1), encoding="utf-8")
+print("Arquivos gerados em modelo/.")
