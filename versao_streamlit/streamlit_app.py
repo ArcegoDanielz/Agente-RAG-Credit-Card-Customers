@@ -52,9 +52,9 @@ def _excedeu(fila: deque, limite: tuple[int, int]) -> bool:
     return False
 
 
-st.set_page_config(page_title="Assistente de Aluguéis", page_icon="🏠")
-st.title("🏠 Assistente de Aluguéis")
-st.caption("Pergunte sobre os dados ou peça uma estimativa de aluguel.")
+st.set_page_config(page_title="Assistente de Limite de Crédito", page_icon="💳")
+st.title("💳 Assistente de Limite de Crédito")
+st.caption("Pergunte sobre os dados de clientes ou peça uma estimativa do limite de crédito.")
 
 if "historico" not in st.session_state:
     st.session_state.historico = []                  # [{"papel": "user"|"model", "texto": ..., "etapas": [...]}]
@@ -63,14 +63,17 @@ if st.button("🧹 Nova conversa"):
     st.session_state.historico = []
 
 with st.chat_message("assistant"):
-    st.write("Olá! Posso responder perguntas sobre o dataset de aluguéis ou estimar o aluguel de um imóvel.")
+    st.write("Olá! Posso responder perguntas sobre os dados de clientes de cartão de crédito ou estimar o limite de crédito.")
 for item in st.session_state.historico:
     with st.chat_message("user" if item["papel"] == "user" else "assistant"):
         st.text(item["texto"])                       # st.text: mostra como texto puro (sem Markdown/HTML)
         if item.get("etapas"):
             st.caption("🔧 " + " · ".join(item["etapas"]))
 
-pergunta = st.chat_input("Ex.: Qual bairro tem o aluguel médio mais alto?", max_chars=MAX_CARACTERES)
+pergunta = st.chat_input(
+    "Ex.: Estime o limite: US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, cartão Blue, renda Less than $40K, gênero F e estado civil Single.",
+    max_chars=MAX_CARACTERES,
+)
 if pergunta:
     with st.chat_message("user"):
         st.text(pergunta)

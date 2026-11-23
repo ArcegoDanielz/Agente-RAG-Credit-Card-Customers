@@ -1,8 +1,8 @@
-# Kit inicial — Agente com RAG + modelo de ML (IA · UNOESC 2026/2)
+# Agente de limite de crédito com RAG + modelo de ML (IA · UNOESC 2026/2)
 
 Este kit é um **ponto de partida que já funciona**: um agente conversacional **escrito por vocês em Python**, que usa a API do Gemini só para *entender* a pergunta e *redigir* a resposta. Todo o resto (buscar no dataset, rodar o modelo, conferir os números) é código de vocês.
 
-O exemplo é de **regressão** (aluguel de imóveis, dados sintéticos). Há também uma versão de **classificação** em `exemplo_classificacao/`. Substituam o exemplo pelo dataset, pela análise e pelo modelo do Trabalho Prático anterior.
+Este projeto adapta o kit para **regressão do limite de crédito** (`Credit_Limit`) com o dataset Credit Card Customers. Há também uma versão de **classificação** em `exemplo_classificacao/`.
 
 ```
 kit_agente/
@@ -52,25 +52,25 @@ mensagem do usuário
 
 ## Duas versões dos dados (leiam com atenção)
 
-O dataset do trabalho anterior foi **ajustado para o modelo de ML**: categorias viraram números (one-hot, LabelEncoder, códigos 1/2) e as escalas foram ajustadas (StandardScaler). Para **conversar com pessoas**, isso não serve, porque ninguém pergunta "qual a média quando bairro_3 = 1?". Por isso, o agente trabalha com **duas versões dos dados**:
+O dataset do trabalho anterior foi **ajustado para o modelo de ML**: categorias viraram números (one-hot, LabelEncoder, códigos 1/2) e as escalas foram ajustadas (StandardScaler). Para **conversar com pessoas**, isso não serve, porque ninguém pergunta "qual a média quando Card_Category_Blue = 1?". Por isso, o agente trabalha com **duas versões dos dados**:
 
 | | **Dados legíveis** (`dados/dataset_legivel.csv`) | **Formato do modelo** |
 |---|---|---|
-| Como é | limpo, mas **sem** codificar texto e **sem** mudar escala: "Centro", "feminino", R$, m², anos | o que o modelo recebeu no treino: colunas 0/1, códigos, valores padronizados |
+| Como é | limpo, mas **sem** codificar texto e **sem** mudar escala: "Blue", "F", USD, contagens e razões originais | o que o modelo recebeu no treino: colunas 0/1, códigos, valores padronizados |
 | Quem usa | as estatísticas (pandas), os casos semelhantes, os fatos do RAG e as mensagens ao usuário | **só** o `MODELO.predict(...)` |
 | Onde | `ferramentas.DF` | gerado na hora por `para_o_modelo(entrada)` |
 
 ```
-usuário: "80 m², 2 quartos, 1 vaga, no centro"
-   │  etapa 1 extrai → {"area_m2": "80", "quartos": "2", "vagas": "1", "bairro": "centro"}
-   │  preparar() valida e corrige → {"area_m2": 80.0, "quartos": 2, "vagas": 1, "bairro": "Centro"}   (LEGÍVEL)
+usuário: "US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, Blue, Less than $40K, F, Single"
+   │  etapa 1 extrai → {"Total_Trans_Amt": "3.734", "Total_Trans_Ct": "64", "Total_Ct_Chng_Q4_Q1": "0,882", "Months_on_book": "39", "Card_Category": "Blue", "Income_Category": "Less than $40K", "Gender": "F", "Marital_Status": "Single"}
+   │  preparar() valida e corrige → {"Total_Trans_Amt": 3734, "Total_Trans_Ct": 64, "Total_Ct_Chng_Q4_Q1": 0.882, "Months_on_book": 39, "Card_Category": "Blue", "Income_Category": "Less than $40K", "Gender": "F", "Marital_Status": "Single"}   (LEGÍVEL)
    ▼
 para_o_modelo()  ← A PONTE: aplica as MESMAS transformações do treino (one-hot, escala, códigos...)
    ▼
-MODELO.predict(...)  → previsão → volta para o formato legível na resposta (R$, "sim"/"não")
+MODELO.predict(...)  → previsão do limite de crédito em USD
 ```
 
-⚠️ **Não podem esquecer a ponte.** Se o modelo receber a entrada sem as transformações do treino, ele erra **em silêncio**. Por exemplo, com a área em m² onde ele esperava a área padronizada, ou com "Centro" onde ele esperava a coluna `bairro_Centro = 1`. Há duas situações:
+⚠️ **Não podem esquecer a ponte.** Se o modelo receber a entrada sem as transformações do treino, ele erra **em silêncio**. Por exemplo, com valores de transações sem a escala esperada ou com "Blue" quando ele esperava as colunas codificadas da categoria do cartão. Há duas situações:
 - **Caso 1 (recomendado, é o do kit):** o pré-processamento está **dentro do Pipeline** salvo (seção 3.1). A ponte só monta o DataFrame, e o próprio Pipeline transforma.
 - **Caso 2:** vocês transformaram os dados **fora** do Pipeline, com `get_dummies`, `LabelEncoder`, scaler ou mapa de códigos. Salvem os transformadores **ajustados no treino** e reescrevam `para_o_modelo()` para aplicá-los, na mesma ordem. O exemplo completo está em `exemplo_transformacao/` (veja o `LEIAME.md` de lá).
 
@@ -80,11 +80,11 @@ MODELO.predict(...)  → previsão → volta para o formato legível na resposta
 
 ## Como o agente responde perguntas sobre os dados
 
-Exemplo: "qual bairro tem o aluguel mais caro?"
-1. **Interpretar:** o Gemini devolve `{"intencao": "dados", "consulta": {"coluna": "aluguel", "agrupar_por": "bairro"}, "busca": "bairro com maior aluguel médio"}`. Ele só **escolhe** a coluna e o agrupamento, dentro das opções que o código oferece (`COLUNAS_CONSULTA`, `AGRUPAMENTOS`); não calcula nada.
+Exemplo: "qual é o limite de crédito médio por categoria de cartão?"
+1. **Interpretar:** o Gemini devolve `{"intencao": "dados", "consulta": {"coluna": "Credit_Limit", "agrupar_por": "Card_Category"}, "busca": "limite de crédito médio por categoria de cartão"}`. Ele só **escolhe** a coluna e o agrupamento, dentro das opções que o código oferece (`COLUNAS_CONSULTA`, `AGRUPAMENTOS`); não calcula nada.
 2. **Recuperar:**
-   - o código roda `estatisticas("aluguel", "bairro")` com pandas no **dataset legível** e obtém as médias exatas;
-   - o RAG busca, com o texto de `busca`, os trechos parecidos da base de conhecimento, por exemplo "Centro e Jardim Itália são os mais caros" e o fato gerado do CSV com as médias por bairro.
+   - o código roda `estatisticas("Credit_Limit", "Card_Category")` com pandas no **dataset legível** e obtém as médias exatas;
+   - o RAG busca, com o texto de `busca`, os trechos parecidos da base de conhecimento e o fato gerado do CSV com os limites médios por categoria de cartão.
 3. **Gerar:** o Gemini recebe a pergunta mais esse CONTEXTO e escreve a resposta.
 4. **Verificar:** o código confere se cada número da resposta está no CONTEXTO.
 
@@ -160,9 +160,9 @@ Se usaram `pd.get_dummies`, `LabelEncoder` ou um scaler **fora** do Pipeline, h�
 
 **3.6 Base de conhecimento (`conhecimento/`).** Substituam o `analise_exploratoria.md` pelo texto da análise de vocês: descrição das colunas, achados da EDA, correlações, por que escolheram o modelo, métricas e limitações. **Cada parágrafo ou item de lista vira um trecho do RAG**, então escrevam trechos curtos e autoexplicativos.
 
-**3.7 Prompts.** Em `prompts/responder.md`, troquem a persona e as regras de resposta do domínio de vocês. Em `prompts/interpretar.md`, normalmente não é preciso mexer, porque os atributos e as colunas são preenchidos automaticamente a partir do `ferramentas.py`. Os marcadores `{atributos}`, `{colunas}` e `{agrupamentos}` são substituídos pelo código. O campo `busca` da etapa 1 é a pergunta reescrita de forma completa (ex.: "e no Centro?" vira "qual o aluguel médio no Centro?"), e é ela que o RAG usa para procurar os trechos.
+**3.7 Prompts.** Em `prompts/responder.md`, troquem a persona e as regras de resposta do domínio de vocês. Em `prompts/interpretar.md`, normalmente não é preciso mexer, porque os atributos e as colunas são preenchidos automaticamente a partir do `ferramentas.py`. Os marcadores `{atributos}`, `{colunas}` e `{agrupamentos}` são substituídos pelo código. O campo `busca` da etapa 1 é a pergunta reescrita de forma completa (ex.: "e para a faixa Less than $40K?" vira "qual o limite de crédito médio para clientes com renda Less than $40K?"), e é ela que o RAG usa para procurar os trechos.
 
-**3.8 Checklist "troquem TUDO que fala de aluguel":** `ferramentas.py` (constantes, `ATRIBUTOS`, regras, fatos e a ponte `para_o_modelo()`), `modelo/amostra_conferencia.json` (gerado no treino de vocês), `conhecimento/`, `prompts/responder.md`, título e boas-vindas em `static/index.html` **e** em `versao_streamlit/streamlit_app.py`.
+**3.8 Checklist de adaptação ao dataset de cartão de crédito:** `ferramentas.py` (constantes, `ATRIBUTOS`, regras, fatos e a ponte `para_o_modelo()`), `modelo/amostra_conferencia.json` (gerado no treino de vocês), `conhecimento/`, `prompts/responder.md`, título e boas-vindas em `static/index.html` **e** em `versao_streamlit/streamlit_app.py`.
 
 ### 4. Publicar no Render (gratuito, sem cartão)
 1. Subam para o GitHub (com commits ao longo do trabalho, pelos dois integrantes):
@@ -217,9 +217,9 @@ A pasta `versao_streamlit/` tem a **mesma** interface de chat em Streamlit, usan
 ## O que mudamos em relação ao kit (obrigatório no README de vocês)
 Parte da nota do código é **ir além do kit**. Criem no README de vocês uma seção com esse título. Ideias:
 - **RAG melhor:** trechos mais bem divididos, mais fatos gerados do CSV, ajuste do limiar e do `k`, combinação de TF-IDF com palavras-chave das colunas, e um conjunto de perguntas de teste para medir se a busca traz o trecho certo;
-- **consultas novas:** contagem com filtro ("quantos imóveis acima de 100 m² no Centro?"), top-N, comparação de dois casos;
+- **consultas novas:** contagem com filtro (por exemplo, quantos clientes têm uma categoria de cartão ou faixa de renda), top-N, comparação de dois grupos;
 - **verificação melhor:** checar também as categorias e as classes citadas (a verificação atual não pega um número certo atribuído ao grupo errado), ou uma terceira chamada que revisa a resposta;
-- **entrada em linguagem natural:** "uns 80 metros", "dois quartos";
+- **entrada em linguagem natural:** "cerca de US$ 3.700 em transações", "aproximadamente 64 transações";
 - **melhorias na página:** exemplos clicáveis, aviso de "acordando o servidor";
 - **testes automatizados próprios.**
 

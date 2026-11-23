@@ -15,10 +15,12 @@ from google.genai import types  # noqa: E402
 import agente  # noqa: E402
 
 PERGUNTAS = [
-    "Qual bairro tem o aluguel médio mais alto?",
-    "Qual a média de aluguel do dataset?",
-    "Quanto custa um apartamento de 80 m², 2 quartos e 1 vaga no Centro?",
-    "Qual variável mais influencia o aluguel?",
+    "Qual é o limite de crédito médio por categoria de cartão?",
+    "Qual é a média de Credit_Limit no dataset?",
+    "Estime o limite para um cliente com US$ 3.734 em transações, 64 transações, "
+    "variação de transações 0,882, 39 meses de relacionamento, cartão Blue, "
+    "renda Less than $40K, gênero F e estado civil Single.",
+    "Qual variável numérica tem a maior correlação com Credit_Limit?",
     "Esse modelo é confiável?",
 ]
 
