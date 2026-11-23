@@ -15,6 +15,14 @@ print("1. Faltando:", F.faltando({a: v for a, v in list(exemplo.items())[:-2]}))
 entrada, erros, alertas = F.preparar(exemplo)
 print("2. Preparar:", entrada, erros, alertas)
 assert not erros, f"a 1ª linha do CSV deveria ser válida: {erros}"
+assert entrada["Total_Ct_Chng_Q4_Q1"] == float(linha["Total_Ct_Chng_Q4_Q1"]), (
+    "a razão com ponto decimal foi interpretada incorretamente"
+)
+teste_milhar, erros_milhar, _ = F.preparar({**exemplo, "Total_Trans_Amt": "3.734"})
+assert not erros_milhar and teste_milhar["Total_Trans_Amt"] == 3734, (
+    "o separador de milhar brasileiro do valor transacionado foi interpretado incorretamente"
+)
+print("2b. Teste de ponto decimal e separador de milhar: OK")
 p = F.prever(entrada)
 print("3. Previsão:", p)
 print("4. Casos semelhantes:", {k: v for k, v in F.casos_semelhantes(entrada, p["previsao"]).items() if k != "casos"})

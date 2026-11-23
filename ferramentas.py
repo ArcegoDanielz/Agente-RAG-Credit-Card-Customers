@@ -27,7 +27,7 @@ UNIDADE_ALVO = "US$ (limite de crédito)"
 ATRIBUTOS = {
     "Total_Trans_Amt": {"tipo": "numero", "descricao": "valor total gasto em transações nos últimos 12 meses (US$)"},
     "Total_Trans_Ct": {"tipo": "inteiro", "descricao": "número total de transações nos últimos 12 meses"},
-    "Total_Ct_Chng_Q4_Q1": {"tipo": "numero", "descricao": "variação do número de transações do 4º para o 1º trimestre (razão; 1 = estável, abaixo de 1 = queda)"},
+    "Total_Ct_Chng_Q4_Q1": {"tipo": "numero", "descricao": "variação do número de transações do 4º para o 1º trimestre (razão; 1 = estável, abaixo de 1 = queda)", "decimal_com_ponto": True},
     "Months_on_book": {"tipo": "inteiro", "descricao": "meses de relacionamento do cliente com o banco"},
     "Card_Category": {"tipo": "texto", "descricao": "categoria do cartão (Blue, Silver, Gold, Platinum)"},
     "Income_Category": {"tipo": "texto", "descricao": "faixa de renda anual do cliente (US$)"},
@@ -147,14 +147,18 @@ def _regras_do_dominio(e: dict) -> list[str]:
 _MILHAR = r"-?[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?"
 
 
-def _numero(valor) -> float:
-    """'80', '80 m²', '5.000', 'R$ 5.000,00', '2,5', '5 mil' -> float (formato brasileiro)."""
+def _numero(valor, decimal_com_ponto: bool = False) -> float:
+    """Converte um número em formato brasileiro, aceitando ponto decimal quando indicado."""
     s = str(valor)
-    m = re.search(_MILHAR + r"(?![\d.])|-?\d+(?:[.,]\d+)?", s)
+    if decimal_com_ponto:
+        m = re.search(r"-?[1-9]\d{0,2}(?:\.\d{3})+,\d+|-?\d+(?:[.,]\d+)?", s)
+    else:
+        m = re.search(_MILHAR + r"(?![\d.])|-?\d+(?:[.,]\d+)?", s)
     if not m:
         raise ValueError(valor)
     t = m.group()
-    t = t.replace(".", "").replace(",", ".") if re.fullmatch(_MILHAR, t) else t.replace(",", ".")
+    eh_milhar = re.fullmatch(_MILHAR, t) and (not decimal_com_ponto or "," in t)
+    t = t.replace(".", "").replace(",", ".") if eh_milhar else t.replace(",", ".")
     x = float(t)
     if not math.isfinite(x):
         raise ValueError(valor)
@@ -173,7 +177,7 @@ def preparar(entrada: dict) -> tuple[dict, list[str], list[str]]:
             pronto[nome] = achado
             continue
         try:
-            x = _numero(valor)
+            x = _numero(valor, decimal_com_ponto=info.get("decimal_com_ponto", False))
         except (TypeError, ValueError):
             erros.append(f"{nome} precisa ser um número (recebido: {str(valor)[:40]!r})")
             continue

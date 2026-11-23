@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assistente de Aluguéis</title>
+<title>Assistente de Limite de Crédito</title>
 <style>
   :root { --verde: #064e3b; --fundo: #f3f4f6; --usuario: #d1fae5; --agente: #ffffff; }
   * { box-sizing: border-box; }
@@ -25,13 +25,13 @@
 </head>
 <body>
 <header>
-  <h1>Assistente de Aluguéis</h1>
-  <p>Pergunte sobre os dados ou peça uma estimativa de aluguel.</p>
+  <h1>Assistente de Limite de Crédito</h1>
+  <p>Pergunte sobre os dados de clientes ou peça uma estimativa do limite de crédito.</p>
 </header>
 <main id="mensagens" aria-live="polite"></main>
 <div style="text-align:center;padding:4px;background:#fff"><button id="nova" type="button" style="background:#e5e7eb;color:#111;padding:6px 14px">🧹 Nova conversa</button></div>
 <form id="form">
-  <input id="entrada" autocomplete="off" maxlength="1000" placeholder="Ex.: Qual bairro tem o aluguel médio mais alto?" required>
+  <input id="entrada" autocomplete="off" maxlength="1000" placeholder="Ex.: Estime o limite: US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, cartão Blue, renda Less than $40K, gênero F e estado civil Single." required>
   <button id="enviar">Enviar</button>
 </form>
 <script>
@@ -55,7 +55,7 @@
     caixa.scrollTop = caixa.scrollHeight;
   }
 
-  const BOAS_VINDAS = "Olá! Posso responder perguntas sobre o dataset de aluguéis ou estimar o aluguel de um imóvel.";
+  const BOAS_VINDAS = "Olá! Posso responder perguntas sobre os dados de clientes de cartão de crédito ou estimar o limite de crédito.";
   mostrar(BOAS_VINDAS, "model");
   document.getElementById("nova").addEventListener("click", () => {   // esquece a conversa anterior
     historico.length = 0;
