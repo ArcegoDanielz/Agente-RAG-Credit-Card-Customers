@@ -42,9 +42,14 @@ def teste_validacao_erro_e_alerta():
     _, erros, _ = F.preparar({**exemplo, "Card_Category": "Categoria-Que-Nao-Existe"})
     assert erros, "categoria inexistente deveria gerar erro"
 
-    # alerta: valor possível, mas fora da faixa observada no dataset
+    # alerta: valor possível, mas fora da faixa observada no dataset (leve, <10× max)
     _, erros, alertas = F.preparar({**exemplo, "Total_Trans_Ct": "300"})
     assert not erros and alertas, "Total_Trans_Ct fora da faixa observada deveria gerar alerta"
+
+    # erro: extrapolação extrema (>10× o máximo da feature)
+    mx = F.FAIXAS["Total_Trans_Amt"][1]
+    _, erros_ext, alertas_ext = F.preparar({**exemplo, "Total_Trans_Amt": str(mx * 10 + 1)})
+    assert erros_ext and not alertas_ext, "extrapolação extrema (>10× max) deveria ser erro"
 
     # parsing: razão com ponto decimal e milhar brasileiro
     entrada, erros, _ = F.preparar(exemplo)
@@ -66,6 +71,10 @@ def teste_previsao_casos_e_rag():
     casos = F.casos_semelhantes(entrada, p["previsao"])
     assert casos["casos"] and "media_real_dos_casos" in casos and "faixa_real_dos_casos" in casos
     assert RECUPERADOR.buscar("o modelo é confiável?")
+    teto = RECUPERADOR.buscar("qual o teto de Credit_Limit?")
+    assert teto, "RAG deveria recuperar o fato do teto de Credit_Limit"
+    assert any("34516" in t["trecho"].replace(".", "").replace(",", "") or "34.516" in t["trecho"]
+               for t in teto), "trecho do teto deveria citar 34.516"
 
 
 def teste_verificacao():
