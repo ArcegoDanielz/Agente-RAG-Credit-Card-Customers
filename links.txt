@@ -1,5 +1,5 @@
-Grupo: Nome Completo 1; Nome Completo 2
-App: https://nome-do-app.onrender.com
-GitHub: https://github.com/usuario/repositorio
-Commit entregue (hash): abc1234
-Chave reserva para a apresentação: sim/não
+Grupo: Daniel Arcego; Alessandro Cosmann Ferrazzo
+App: https://agente-rag-credit-card-customers.onrender.com
+GitHub: https://github.com/ArcegoDanielz/Agente-RAG-Credit-Card-Customers
+Commit entregue (hash): 711935b
+Chave reserva para a apresentação: não
