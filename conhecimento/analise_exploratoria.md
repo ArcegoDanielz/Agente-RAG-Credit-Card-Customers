@@ -3,6 +3,8 @@
 ## Sobre o dataset
 O dataset utilizado é o Credit Card Customers, com 10.127 registros de clientes. Cada linha representa um cliente e o alvo da modelagem é a coluna Credit_Limit (limite de crédito), em dólares (USD). O Credit_Limit varia de 1.438,30 a 34.516,00 USD, com média de 8.631,95 USD e mediana de 4.549,00 USD.
 
+O maior Credit_Limit observado no dataset é 34.516 USD: esse é o teto do dataset. Não há cliente com limite de crédito acima de 34.516.
+
 ## Atributos usados pelo modelo
 O modelo usa 8 atributos de entrada (os demais campos do CSV podem ser consultados em análises estatísticas, mas não entram na predição):
 - Numéricos: Total_Trans_Amt (valor total das transações, 510 a 18.484; média 4.404,09; mediana 3.899), Total_Trans_Ct (quantidade total de transações, 10 a 139; média 64,86; mediana 67), Total_Ct_Chng_Q4_Q1 (variação da quantidade de transações Q4/Q1, razão de 0,000 a 3,714; média 0,71; mediana 0,702) e Months_on_book (meses de relacionamento, 13 a 56; média 35,93; mediana 36).

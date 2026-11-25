@@ -190,8 +190,21 @@ def preparar(entrada: dict) -> tuple[dict, list[str], list[str]]:
     erros += _regras_do_dominio(pronto)
     for col in NUMERICAS:
         mn, mx = FAIXAS[col]
-        if not erros and not (mn <= pronto[col] <= mx):
-            alertas.append(f"{col}={pronto[col]:g} está fora da faixa do dataset ({mn:g} a {mx:g}); a previsão é uma extrapolação")
+        valor = pronto[col]
+        if erros or (mn <= valor <= mx):
+            continue
+        # Extrapolação extrema (>10× o máximo, ou <mínimo/10 quando mn>0) → erro (não prevê)
+        extremo = valor > mx * 10 or (mn > 0 and valor < mn / 10)
+        if extremo:
+            erros.append(
+                f"{col}={valor:g} está muito fora da faixa do dataset ({mn:g} a {mx:g}); "
+                f"recuso a previsão (extrapolação extrema)"
+            )
+        else:
+            alertas.append(
+                f"{col}={valor:g} está fora da faixa do dataset ({mn:g} a {mx:g}); "
+                f"a previsão é uma extrapolação"
+            )
     return pronto, erros, alertas
 
 
@@ -246,9 +259,12 @@ def estatisticas(coluna: str, agrupar_por: str = "") -> dict:
 
 def fatos_do_dataset() -> list[str]:
     """Frases com números reais, geradas do CSV, para a base de conhecimento do RAG."""
+    teto = float(DF[ALVO].max())
     fatos = [f"O dataset tem {len(DF)} registros. A coluna-alvo é '{ALVO}' ({UNIDADE_ALVO}).",
              f"Desempenho do modelo no teste: {METRICAS.get('modelo', '')}; R² = {METRICAS['r2_teste']}; "
-             f"MAE = {METRICAS['mae_teste']} ({UNIDADE_ALVO})."]
+             f"MAE = {METRICAS['mae_teste']} ({UNIDADE_ALVO}).",
+             f"O teto de {ALVO} no dataset é {teto:g} USD: esse é o maior limite de crédito observado; "
+             f"não há cliente com Credit_Limit acima desse teto."]
     for col in NUMERICAS + [ALVO]:
         s = DF[col]
         desc = ATRIBUTOS[col]["descricao"] if col in ATRIBUTOS else f"alvo, em {UNIDADE_ALVO}"
