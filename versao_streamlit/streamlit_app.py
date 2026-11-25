@@ -56,21 +56,35 @@ st.set_page_config(page_title="Assistente de Limite de Crédito", page_icon="�
 st.title("💳 Assistente de Limite de Crédito")
 st.caption("Pergunte sobre os dados de clientes ou peça uma estimativa do limite de crédito.")
 
+EXEMPLOS = [
+    "Qual é o limite de crédito médio por categoria de cartão?",
+    "Qual o teto de Credit_Limit no dataset?",
+    "Quantos clientes têm Credit_Limit igual a 34516?",
+    "Estime o limite: US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, cartão Blue, renda Less than $40K, gênero F e estado civil Single.",
+    "Esse modelo é confiável?",
+]
+
 if "historico" not in st.session_state:
     st.session_state.historico = []                  # [{"papel": "user"|"model", "texto": ..., "etapas": [...]}]
     st.session_state.acessos = deque()
+    st.session_state.exemplo_pendente = None
 if st.button("🧹 Nova conversa"):
     st.session_state.historico = []
+    st.session_state.exemplo_pendente = None
 
 with st.chat_message("assistant"):
     st.write("Olá! Posso responder perguntas sobre os dados de clientes de cartão de crédito ou estimar o limite de crédito.")
+    st.caption("Exemplos clicáveis:")
+    for i, ex in enumerate(EXEMPLOS):
+        if st.button(ex if len(ex) <= 80 else ex[:77] + "…", key=f"ex_{i}"):
+            st.session_state.exemplo_pendente = ex
 for item in st.session_state.historico:
     with st.chat_message("user" if item["papel"] == "user" else "assistant"):
         st.text(item["texto"])                       # st.text: mostra como texto puro (sem Markdown/HTML)
         if item.get("etapas"):
             st.caption("🔧 " + " · ".join(item["etapas"]))
 
-pergunta = st.chat_input(
+pergunta = st.session_state.pop("exemplo_pendente", None) or st.chat_input(
     "Ex.: Estime o limite: US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, cartão Blue, renda Less than $40K, gênero F e estado civil Single.",
     max_chars=MAX_CARACTERES,
 )

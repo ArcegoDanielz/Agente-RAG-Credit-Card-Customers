@@ -17,6 +17,12 @@
   .model { align-self: flex-start; background: var(--agente); border: 1px solid #e5e7eb; }
   .erro { align-self: center; color: #b91c1c; font-size: .9rem; }
   .ferramentas { font-size: .75rem; color: #555; margin-top: 6px; }
+  .exemplos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .exemplos button {
+    background: #ecfdf5; color: #064e3b; border: 1px solid #a7f3d0;
+    border-radius: 999px; padding: 6px 12px; font-size: .8rem; cursor: pointer; text-align: left;
+  }
+  .exemplos button:hover { background: #d1fae5; }
   form { display: flex; gap: 8px; padding: 12px; background: #fff; border-top: 1px solid #e5e7eb; }
   input { flex: 1; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; }
   button { background: var(--verde); color: #fff; border: 0; border-radius: 8px; padding: 0 18px; font-size: 1rem; cursor: pointer; }
@@ -41,6 +47,14 @@
   const entrada = document.getElementById("entrada");
   const botao = document.getElementById("enviar");
 
+  const EXEMPLOS = [
+    "Qual é o limite de crédito médio por categoria de cartão?",
+    "Qual o teto de Credit_Limit no dataset?",
+    "Quantos clientes têm Credit_Limit igual a 34516?",
+    "Estime o limite: US$ 3.734 em transações, 64 transações, variação 0,882, 39 meses, cartão Blue, renda Less than $40K, gênero F e estado civil Single.",
+    "Esse modelo é confiável?",
+  ];
+
   function mostrar(texto, classe, etapas) {
     const div = document.createElement("div");
     div.className = "msg " + classe;
@@ -53,20 +67,30 @@
     }
     caixa.appendChild(div);
     caixa.scrollTop = caixa.scrollHeight;
+    return div;
   }
 
-  const BOAS_VINDAS = "Olá! Posso responder perguntas sobre os dados de clientes de cartão de crédito ou estimar o limite de crédito.";
-  mostrar(BOAS_VINDAS, "model");
-  document.getElementById("nova").addEventListener("click", () => {   // esquece a conversa anterior
-    historico.length = 0;
-    caixa.innerHTML = "";
-    mostrar(BOAS_VINDAS, "model");
-  });
+  function mostrarBoasVindas() {
+    const div = mostrar(
+      "Olá! Posso responder perguntas sobre os dados de clientes de cartão de crédito ou estimar o limite de crédito. Experimente um exemplo:",
+      "model"
+    );
+    const faixa = document.createElement("div");
+    faixa.className = "exemplos";
+    EXEMPLOS.forEach((texto) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = texto.length > 72 ? texto.slice(0, 69) + "…" : texto;
+      b.title = texto;
+      b.addEventListener("click", () => enviarMensagem(texto));
+      faixa.appendChild(b);
+    });
+    div.appendChild(faixa);
+  }
 
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const texto = entrada.value.trim();
-    if (!texto) return;
+  async function enviarMensagem(texto) {
+    texto = (texto || "").trim();
+    if (!texto || botao.disabled) return;
     mostrar(texto, "user");
     entrada.value = "";
     botao.disabled = true;
@@ -90,6 +114,18 @@
       botao.disabled = false;
       entrada.focus();
     }
+  }
+
+  mostrarBoasVindas();
+  document.getElementById("nova").addEventListener("click", () => {   // esquece a conversa anterior
+    historico.length = 0;
+    caixa.innerHTML = "";
+    mostrarBoasVindas();
+  });
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    await enviarMensagem(entrada.value);
   });
 </script>
 </body>

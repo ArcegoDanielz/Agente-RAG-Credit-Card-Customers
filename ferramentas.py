@@ -230,6 +230,9 @@ def casos_semelhantes(entrada: dict, previsao: float | None = None, quantidade: 
     return resultado
 
 
+FILTROS_CONTAGEM = CATEGORICAS + [ALVO]                 # colunas aceitas em contar()
+
+
 def estatisticas(coluna: str, agrupar_por: str = "") -> dict:
     """Estatísticas REAIS (contagem, média, mediana, mín., máx.) de uma coluna, opcionalmente por grupo."""
     if coluna not in COLUNAS_CONSULTA:
@@ -242,6 +245,50 @@ def estatisticas(coluna: str, agrupar_por: str = "") -> dict:
         return {"coluna": coluna, "por_grupo": json.loads(tabela.to_json(orient="records", force_ascii=False))}
     serie = DF[coluna].agg(resumo).round(2)
     return {"coluna": coluna, "resumo": {k: (None if pd.isna(v) else float(v)) for k, v in serie.items()}}
+
+
+def contar(filtro_coluna: str, filtro_valor) -> dict:
+    """Contagem de registros com filtro (categórica ou igualdade no alvo). Além do kit."""
+    if filtro_coluna not in FILTROS_CONTAGEM:
+        return {"erro": f"filtro inválido; opções: {FILTROS_CONTAGEM}"}
+    total = int(len(DF))
+    if filtro_coluna in CATEGORICAS:
+        achado = CATEGORIAS[filtro_coluna].get(_norm(filtro_valor))
+        if achado is None:
+            return {"erro": f"valor '{str(filtro_valor)[:40]}' inválido para {filtro_coluna}. "
+                            f"Opções: {ATRIBUTOS[filtro_coluna]['valores']}"}
+        valor = achado
+        contagem = int((DF[filtro_coluna] == valor).sum())
+    else:
+        try:
+            valor = float(_numero(filtro_valor))
+        except (TypeError, ValueError):
+            return {"erro": f"{filtro_coluna} precisa ser um número (recebido: {str(filtro_valor)[:40]!r})"}
+        contagem = int((DF[filtro_coluna] == valor).sum())
+        if contagem == 0:                               # tolerância a arredondamento (ex.: 34516 vs 34516.0)
+            contagem = int((DF[filtro_coluna] - valor).abs().le(0.01).sum())
+    return {
+        "coluna": filtro_coluna,
+        "valor": _nativo(valor),
+        "contagem": contagem,
+        "total": total,
+        "proporcao": round(contagem / total, 4) if total else 0.0,
+    }
+
+
+def top_n(coluna: str, n: int = 5, ordem: str = "desc") -> dict:
+    """Top-N valores distintos de uma coluna numérica/alvo, com contagem. Além do kit."""
+    if coluna not in COLUNAS_CONSULTA:
+        return {"erro": f"coluna inválida; opções: {COLUNAS_CONSULTA}"}
+    try:
+        n = max(1, min(int(n), 50))
+    except (TypeError, ValueError):
+        n = 5
+    asc = str(ordem).lower() in ("asc", "crescente", "menor")
+    freq = DF[coluna].value_counts()
+    valores = sorted(freq.index.tolist(), reverse=not asc)[:n]
+    itens = [{"valor": _nativo(v), "contagem": int(freq[v])} for v in valores]
+    return {"coluna": coluna, "n": n, "ordem": "asc" if asc else "desc", "itens": itens}
 
 
 def fatos_do_dataset() -> list[str]:
