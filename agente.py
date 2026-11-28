@@ -8,8 +8,8 @@ Cada mensagem passa por um pipeline com etapas explícitas:
   3. PREVER       (nosso código)             -> confere o que falta, valida, transforma para o formato do modelo
                                                 (ferramentas.para_o_modelo), roda o modelo, busca casos semelhantes
   4. GERAR        (Gemini)                   -> escreve a resposta usando SÓ o contexto montado nas etapas 2 e 3
-  5. VERIFICAR    (nosso código)             -> confere se os números da resposta existem no contexto;
-                                                se não, pede uma nova resposta (1 vez) ou avisa o usuário
+  5. VERIFICAR    (nosso código)             -> confere se os números e as categorias da resposta
+                                                existem no contexto; se não, pede nova resposta (1x) ou avisa
 
 O Gemini nunca vê o CSV nem o modelo: ele só recebe o que o nosso código recuperou.
 """
@@ -75,9 +75,15 @@ def _esquema_interpretacao() -> dict:
                                          for a in F.ATRIBUTOS},
                           "required": list(F.ATRIBUTOS)},
             "consulta": {"type": "object",
-                         "properties": {"coluna": {"type": "string", "enum": F.COLUNAS_CONSULTA},
-                                        "agrupar_por": {"type": "string", "enum": [""] + F.AGRUPAMENTOS}},
-                         "required": ["coluna", "agrupar_por"]},
+                         "properties": {
+                             "tipo": {"type": "string", "enum": ["estatisticas", "contagem", "top_n"]},
+                             "coluna": {"type": "string", "enum": F.COLUNAS_CONSULTA},
+                             "agrupar_por": {"type": "string", "enum": [""] + F.AGRUPAMENTOS},
+                             "filtro_coluna": {"type": "string", "enum": [""] + F.FILTROS_CONTAGEM},
+                             "filtro_valor": {"type": "string", "description": "valor do filtro; vazio se não for contagem"},
+                             "n": {"type": "integer", "description": "quantos itens no top_n (padrão 5)"},
+                         },
+                         "required": ["tipo", "coluna", "agrupar_por", "filtro_coluna", "filtro_valor", "n"]},
             "busca": {"type": "string"},
         },
         "required": ["intencao", "atributos", "consulta", "busca"],
@@ -93,7 +99,8 @@ def interpretar(mensagem: str, historico: list[dict]) -> dict:
     sistema = ((PROMPTS / "interpretar.md").read_text(encoding="utf-8")
                .replace("{atributos}", descricao)
                .replace("{colunas}", ", ".join(F.COLUNAS_CONSULTA))
-               .replace("{agrupamentos}", ", ".join(F.AGRUPAMENTOS) or "(nenhum)"))
+               .replace("{agrupamentos}", ", ".join(F.AGRUPAMENTOS) or "(nenhum)")
+               .replace("{filtros}", ", ".join(F.FILTROS_CONTAGEM)))
     bruto = _gemini(sistema, _conversa(historico, mensagem), _esquema_interpretacao())
     try:
         dados = json.loads(bruto)
@@ -107,7 +114,21 @@ def interpretar(mensagem: str, historico: list[dict]) -> dict:
     brutos = dados.get("atributos") if isinstance(dados.get("atributos"), dict) else {}
     dados["atributos"] = {a: (None if v is None or str(v).strip().casefold() in vazios else str(v).strip())
                           for a, v in brutos.items() if a in F.ATRIBUTOS}
-    dados["consulta"] = dados.get("consulta") if isinstance(dados.get("consulta"), dict) else {}
+    c = dados.get("consulta") if isinstance(dados.get("consulta"), dict) else {}
+    tipo = c.get("tipo") if c.get("tipo") in ("estatisticas", "contagem", "top_n") else "estatisticas"
+    try:
+        n = int(c.get("n") or 5)
+    except (TypeError, ValueError):
+        n = 5
+    dados["consulta"] = {
+        "tipo": tipo,
+        "coluna": c.get("coluna") if c.get("coluna") in F.COLUNAS_CONSULTA else F.ALVO,
+        "agrupar_por": c.get("agrupar_por") if c.get("agrupar_por") in F.AGRUPAMENTOS else "",
+        "filtro_coluna": c.get("filtro_coluna") if c.get("filtro_coluna") in F.FILTROS_CONTAGEM else "",
+        "filtro_valor": "" if c.get("filtro_valor") is None or str(c.get("filtro_valor")).strip().casefold() in vazios
+                        else str(c.get("filtro_valor")).strip(),
+        "n": max(1, min(n, 50)),
+    }
     dados["busca"] = str(dados.get("busca") or mensagem)
     return dados
 
@@ -147,12 +168,42 @@ def _numeros_do_contexto(obj) -> list[float]:
     return []
 
 
-def verificar(resposta: str, contexto: dict, textos_confiaveis: list[str]) -> list[float]:
-    """Devolve os números da resposta que NÃO aparecem no contexto nem nos textos confiáveis.
-    Tolerância: 1% para números inteiros ("USD 3.600") e 0,2% para números com casas ("USD 3.600,00").
+def _rotulos_categoricos_do_dataset() -> list[str]:
+    """Todos os valores categóricos conhecidos do dataset (texto original)."""
+    rotulos = []
+    for col in F.CATEGORICAS:
+        rotulos.extend(str(v) for v in set(F.CATEGORIAS[col].values()))
+    # mais longos primeiro para casar "Less than $40K" antes de pedaços curtos
+    return sorted(set(rotulos), key=len, reverse=True)
+
+
+def _categorias_no_texto(texto: str) -> set[str]:
+    """Quais rótulos categóricos do dataset aparecem no texto (casefold).
+    Rótulos curtos (ex.: F/M) exigem limite de palavra para não casar dentro de 'média'."""
+    low = texto.casefold()
+    achados = set()
+    for rotulo in _rotulos_categoricos_do_dataset():
+        r = rotulo.casefold()
+        if len(r) <= 2:
+            if re.search(rf"(?<!\w){re.escape(r)}(?!\w)", low):
+                achados.add(rotulo)
+        elif r in low:
+            achados.add(rotulo)
+    return achados
+
+
+def _categorias_permitidas(contexto: dict, textos_confiaveis: list[str]) -> set[str]:
+    """Categorias que podem ser citadas: as que já estão no CONTEXTO ou nos textos confiáveis."""
+    blob = json.dumps(contexto, ensure_ascii=False, default=str) + "\n" + "\n".join(textos_confiaveis)
+    return _categorias_no_texto(blob)
+
+
+def verificar(resposta: str, contexto: dict, textos_confiaveis: list[str]) -> dict:
+    """Devolve números e categorias da resposta que NÃO aparecem no contexto nem nos textos confiáveis.
+    Tolerância numérica: 1% para inteiros e 0,2% para números com casas.
     Inteiros pequenos (< 10) sem % são ignorados: aparecem demais ("2 grupos", "5 casos")."""
     conhecidos = _numeros_do_contexto(contexto) + [v for t in textos_confiaveis for v, _, _ in _numeros_do_texto(t)]
-    suspeitos = []
+    numeros = []
     for n, casas, pct in _numeros_do_texto(resposta):
         if abs(n) < 10 and n.is_integer() and not pct:
             continue
@@ -161,8 +212,10 @@ def verificar(resposta: str, contexto: dict, textos_confiaveis: list[str]) -> li
                  or (abs(c) <= 1 and abs(n - 100 * c) <= max(100 * tol * abs(c), 0.06))   # 0,944 -> 94,4%
                  for c in conhecidos)
         if not ok:
-            suspeitos.append(n)
-    return suspeitos
+            numeros.append(n)
+    permitidas = _categorias_permitidas(contexto, textos_confiaveis)
+    categorias = sorted(r for r in _categorias_no_texto(resposta) if r not in permitidas)
+    return {"numeros": numeros, "categorias": categorias}
 
 
 # ---------------------------------------------------------------- pipeline completo
@@ -185,7 +238,14 @@ def responder(mensagem: str, historico: list[dict]) -> dict:
 
     if intencao == "dados":
         c = info["consulta"]
-        if c.get("coluna"):
+        tipo = c.get("tipo") or "estatisticas"
+        if tipo == "contagem" and c.get("filtro_coluna") and c.get("filtro_valor") != "":
+            contexto["contagem"] = F.contar(c["filtro_coluna"], c["filtro_valor"])
+            etapas.append(f"contagem: {c['filtro_coluna']}={c['filtro_valor']}")
+        elif tipo == "top_n":
+            contexto["top_n"] = F.top_n(c.get("coluna") or F.ALVO, c.get("n") or 5)
+            etapas.append(f"top_n: {c.get('coluna') or F.ALVO} n={c.get('n') or 5}")
+        elif c.get("coluna"):
             contexto["estatisticas"] = F.estatisticas(c["coluna"], c.get("agrupar_por", ""))
             etapas.append(f"estatísticas: {c['coluna']}" + (f" por {c['agrupar_por']}" if c.get("agrupar_por") else ""))
 
@@ -221,19 +281,30 @@ def responder(mensagem: str, historico: list[dict]) -> dict:
     conversa = _conversa(historico, pedido)
     resposta = _gemini(INSTRUCOES, conversa)                                  # 4
 
-    # números "confiáveis": a mensagem atual e as respostas anteriores do agente que passaram na verificação
+    # números/categorias "confiáveis": mensagem atual e respostas anteriores do agente já verificadas
     textos = [mensagem] + [str(h.get("texto", "")) for h in historico[-MAX_HISTORICO:]
                            if h.get("papel") == "model" and "⚠️" not in str(h.get("texto", ""))]
-    suspeitos = verificar(resposta, contexto, textos)                         # 5
-    if suspeitos and time.monotonic() - inicio < 25:          # só refaz se ainda houver tempo
-        aviso = (f"\n\nATENÇÃO: sua resposta anterior trazia números que não estão no CONTEXTO "
-                 f"({', '.join(f'{n:g}' for n in suspeitos)}). Reescreva usando somente números do CONTEXTO.")
+    checagem = verificar(resposta, contexto, textos)                          # 5
+    if (checagem["numeros"] or checagem["categorias"]) and time.monotonic() - inicio < 25:
+        partes = []
+        if checagem["numeros"]:
+            partes.append("números " + ", ".join(f"{n:g}" for n in checagem["numeros"]))
+        if checagem["categorias"]:
+            partes.append("categorias " + ", ".join(checagem["categorias"]))
+        aviso = (f"\n\nATENÇÃO: sua resposta anterior trazia {'; '.join(partes)} que não estão no CONTEXTO. "
+                 f"Reescreva usando somente números e categorias do CONTEXTO.")
         resposta = _gemini(INSTRUCOES, _conversa(historico, pedido + aviso))
-        suspeitos = verificar(resposta, contexto, textos)
+        checagem = verificar(resposta, contexto, textos)
         etapas.append("verificação: refeita")
-    if suspeitos:
-        resposta += "\n\n(⚠️ Alguns números desta resposta não puderam ser conferidos no dataset.)"
-        etapas.append("verificação: números não conferidos")
+    if checagem["numeros"] or checagem["categorias"]:
+        avisos = []
+        if checagem["numeros"]:
+            avisos.append("números")
+            etapas.append("verificação: números não conferidos")
+        if checagem["categorias"]:
+            avisos.append("categorias")
+            etapas.append("verificação: categorias não conferidas")
+        resposta += f"\n\n(⚠️ Alguns {', '.join(avisos)} desta resposta não puderam ser conferidos no dataset.)"
     else:
         etapas.append("verificação: ok")
     return {"resposta": resposta or "Não consegui responder. Pode reformular a pergunta?", "etapas": etapas}
