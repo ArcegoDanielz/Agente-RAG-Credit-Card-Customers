@@ -1,5 +1,5 @@
-Grupo: Daniel Arcego; Alessandro Cosmann Ferrazzo
+﻿Grupo: Daniel Arcego; Alessandro Cosmann Ferrazzo
 App: https://agente-rag-credit-card-customers.onrender.com
 GitHub: https://github.com/ArcegoDanielz/Agente-RAG-Credit-Card-Customers
-Commit entregue (hash): 37a5822
+Commit entregue (hash): 5eb334c
 Chave reserva para a apresentação: não
