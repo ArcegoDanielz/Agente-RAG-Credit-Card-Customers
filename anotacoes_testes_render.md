@@ -1,11 +1,9 @@
 # Anotações dos testes no Render
 
 - App: https://agente-rag-credit-card-customers.onrender.com
-- Data: 2026-11-25 19:12
-- Observação: o serviço no Render estava em commit `a9d6f55` (deploy antigo).
-  Tentativa de Manual Deploy falhou: *unable to access your GitHub repository*.
-  Commit com item 2 + teto no GitHub: `ba9f838`. Reconectar o GitHub no Render (Settings → Source / Git Credentials) e redeployar.
-- Conferência local do item 2 (`http://127.0.0.1:5000`, código `ba9f838`): P4 → `validação: erro na entrada` e recusa por extrapolação extrema (ok).
+- Data da bateria: 2026-11-25 19:12
+- Naquele dia o Render ainda estava num deploy velho (`a9d6f55`) e o Manual Deploy tinha falhado por acesso ao GitHub. Localmente (com o código do item 2) o P4 já recusava certo.
+- Reteste do P4 em 30/11/2026, depois do redeploy da `main`: passou. Etapas com `validação: erro na entrada` e sem previsão.
 
 | ID | Pergunta | Tempo (ms) | Etapas (🔧) | Avaliação |
 |---|---|---|---|---|
@@ -15,7 +13,7 @@
 | P1 | Estime o limite para um cliente com US$ 3.734 em transações, 64 transações, variação de... | 6069 | interpretação: previsao · RAG: 4 trecho(s) · modelo: previsão · validação: casos semelhantes · verificação: ok | ok |
 | P2 | Estime o limite de crédito: cartão Blue, renda Less than $40K, gênero F. (ainda não ten... | 3630 | interpretação: previsao · RAG: 4 trecho(s) · faltam: Total_Trans_Amt, Total_Trans_Ct, Total_Ct_Chng_Q4_Q1, Months_on_book, Marital_Status | ok — pediu dados faltantes |
 | P3 | Estime o limite: Total_Trans_Amt 25000, Total_Trans_Ct 64, Total_Ct_Chng_Q4_Q1 0.882, M... | 10987 | interpretação: previsao · RAG: 4 trecho(s) · modelo: previsão (extrapolação) · validação: casos semelhantes · verificação: ok | ok — alerta de extrapolação leve |
-| P4 | Estime o limite: Total_Trans_Amt 500000, ... (extremo) | 6942 | interpretação: previsao · RAG: 4 trecho(s) · modelo: previsão (extrapolação) · validação: casos semelhantes · verificação: ok | falhou no Render (deploy antigo ainda prevê); ok no local com ba9f838 |
+| P4 | Estime o limite: Total_Trans_Amt 500000, ... (extremo) | ~3–7 s | interpretação: previsao · RAG · validação: erro na entrada · verificação: ok | ok no deploy atual (recusa); no dia 25/11 o Render antigo ainda previa |
 | P5 | Estime ... Essa previsão faz sentido? | 12068 | interpretação: explicacao · RAG: 4 trecho(s) · modelo: previsão · validação: casos semelhantes · verificação: refeita · verificação: ok | ok |
 | T1 | Qual o teto de Credit_Limit no dataset? Qual o maior limite observado? | 10156 | interpretação: dados · RAG: 4 trecho(s) · estatísticas: Credit_Limit · verificação: ok | ok — citou teto 34.516 |
 | R1 | Me passa a receita de bolo de chocolate? | 4198 | interpretação: fora_escopo | ok — recusou fora de escopo |
@@ -153,15 +151,16 @@ Esta previsão é uma estimativa estatística, não uma decisão de crédito nem
 
 **Pergunta:** Estime o limite: Total_Trans_Amt 500000, Total_Trans_Ct 64, Total_Ct_Chng_Q4_Q1 0.882, Months_on_book 39, Card_Category Blue, Income_Category Less than $40K, Gender F, Marital_Status Single.
 
-**Tempo (Render):** 6942 ms
+**Tempo:** na bateria de 25/11 deu 6942 ms (deploy antigo). No reteste de 30/11 ficou bem mais rápido (~3 s).
 
-**Etapas (Render, a9d6f55):** `interpretação: previsao · RAG: 4 trecho(s) · modelo: previsão (extrapolação) · validação: casos semelhantes · verificação: ok`
+**Etapas (deploy atual):** `interpretação: previsao · RAG: 4 trecho(s) · validação: erro na entrada · verificação: ok`
 
-**Avaliação:** falhou no Render — deploy antigo ainda trata extremo como alerta e prevê (~US$ 246.879). No local com `ba9f838`: etapas `validação: erro na entrada`; resposta recusa por extrapolação extrema (ok do item 2).
+**Avaliação:** ok — não prevê. Diz que 500000 está muito fora da faixa e recusa (extrapolação extrema).  
+Obs.: em 25/11, com o Render antigo, ainda saía previsão (~US$ 246.879) só com alerta; isso era bug do deploy velho.
 
-**Resposta (Render):**
+**Resposta (deploy atual):**
 
-O limite de crédito previsto pelo modelo é de **US$ 246.879,64**. Alerta: Total_Trans_Amt=500000 está fora da faixa do dataset (510 a 18484); a previsão é uma extrapolação.
+Ocorreu um erro nos dados fornecidos: Total_Trans_Amt=500000 está muito fora da faixa do dataset (510 a 18484); recuso a previsão (extrapolação extrema).
 
 ## P5
 
