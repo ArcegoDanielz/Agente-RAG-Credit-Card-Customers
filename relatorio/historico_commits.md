@@ -1,17 +1,24 @@
-﻿# Histórico de commits dos integrantes
+# Histórico de commits dos integrantes
 
-Gerado em: 2026-11-28 08:00
+Gerado em: 2026-11-30 18:22
 Repositório: https://github.com/ArcegoDanielz/Agente-RAG-Credit-Card-Customers
-Base analisada: origin/main + branches de feature.
+Base: origin/main.
 
-## Resumo por autor (todos os refs)
+## Resumo por autor (refs atuais)
 
-    20	Daniel Arcego
-     4	Alessandro Cosmann Ferrazzo
+`
+20	Daniel Arcego
+    10	Alessandro Cosmann Ferrazzo
+`
 
-## Commits em origin/main (sem merges), por autor
+## Commits em origin/main (sem merges)
 
 ### Alessandro Cosmann Ferrazzo
+* 7e3500d 2026-11-28 | Marca checklist do relatorio: merge alem-do-kit e links.txt atualizados.
+* c383f4d 2026-11-28 | Atualiza links.txt com hash do commit de entrega.
+* 1221f2b 2026-11-28 | Ajusta saida_comparar_sem_rag.txt para UTF-8 (texto legivel no GitHub).
+* d464a90 2026-11-28 | Monta relatorio de entrega: diagrama, 5 perguntas com/sem RAG, 10 testes e declaracao de IA.
+* 4b5f2ae 2026-11-25 | Alem do kit: contagem com filtro, top-N, verificacao de categorias e exemplos clicaveis.
 * 942f8a5 2026-11-25 | Registra bateria de testes no Render (A+B+C).
 * bf59e41 2026-11-25 | Preenche links.txt com grupo, app, GitHub e hash atual.
 * 68076ea 2026-11-25 | Recusa extrapolação extrema e documenta teto de Credit_Limit.
@@ -29,27 +36,7 @@ Base analisada: origin/main + branches de feature.
 * 18937bf 2026-11-21 | Adiciona projeto Agente RAG Credit Card Customers
 * 1b13ee7 2026-11-21 | Initial commit
 
-## Branches de feature (inclui trabalho ainda não mergeado na main)
-
-### Alessandro (branches)
-* 4b5f2ae 2026-11-25 [origin/alem-do-kit-consultas, alem-do-kit-consultas] Alem do kit: contagem com filtro, top-N, verificacao de categorias e exemplos clicaveis.
-* 942f8a5 2026-11-25 [origin/ajuste-extrapolacao-teto, ajuste-extrapolacao-teto] Registra bateria de testes no Render (A+B+C).
-* bf59e41 2026-11-25 [origin/links-txt-entrega, links-txt-entrega] Preenche links.txt com grupo, app, GitHub e hash atual.
-* 68076ea 2026-11-25 [] Recusa extrapolação extrema e documenta teto de Credit_Limit.
-
-### Daniel (branches)
-* b83991e 2026-11-23 [origin/Markdown-e-faixa-incerteza] Faixa de incerteza não negativa e Markdown cru na resposta
-* 97b04b4 2026-11-23 [] Pendências ajustadas
-* d15a38f 2026-11-23 [origin/deploy-render] Render, versão do Python
-* 62259c5 2026-11-23 [origin/conhecimento-minimo] Testes adaptados para o domínio de crédito
-* 401cbd8 2026-11-23 [origin/Readme-e-exemplos] Adapta interface e exemplos ao limite de crédito
-* 3610b8f 2026-11-23 [origin/ferramentas-credito] Ajuste nas respostas
-* b32235c 2026-11-23 [] Novos ajustes na ferramenta e nos modelos
-* c3f5b86 2026-11-23 [] Inserção do dataset
-* 8f94439 2026-11-23 [] Atualiza base de conhecimento da análise exploratória
-* 18937bf 2026-11-21 [] Adiciona projeto Agente RAG Credit Card Customers
-* 1b13ee7 2026-11-21 [] Initial commit
-
-## Checagem de autoria (sem Co-authored-by: Cursor)
+## Checagem Co-authored-by: Cursor
 
 Nenhum commit com Co-authored-by: Cursor nas refs atuais.
+

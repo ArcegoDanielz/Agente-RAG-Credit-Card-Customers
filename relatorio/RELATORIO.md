@@ -141,17 +141,20 @@ Contagem aproximada nas refs atuais (inclui merges/branches): Daniel ~20; Alessa
 
 **Checagem:** nas refs atuais **não** há `Co-authored-by: Cursor`.
 
-**Hash sugerido para `links.txt` na entrega final:** atualizar com `git rev-parse --short HEAD` do commit que for mergeado na `main` (hoje a main está em `c5f3313`; incluir também o merge de `alem-do-kit-consultas` se fizer parte da entrega).
+**Hash no `links.txt`:** `7ae493d` (merge do relatório + além-do-kit na `main`). HEAD atual da main também inclui commits de ajuste posteriores (`7e3500d`).
+
+**Validação local (30/11):** `python testar_sem_api.py` passou; `python conferir.py` gerou o gabarito sem erro.
 
 ---
 
 ## 6. Checklist rápido 29/11–01/12
 
-- [ ] Diagrama no relatório (seção 1) — ok neste arquivo  
-- [ ] 5 perguntas com/sem RAG registradas — ok (`saida_comparar_sem_rag.txt`)  
-- [ ] ≥ 10 testes documentados — ok (seção 3 + anotações)  
-- [ ] Declaração específica de uso de IA — ok (seção 4)  
-- [ ] Histórico dos dois integrantes conferido — ok (seção 5)  
-- [ ] Merge/PR de `alem-do-kit-consultas` na main (se ainda não)  
-- [ ] Atualizar `links.txt` (hash final + chave reserva se tiverem)  
-- [ ] Redeploy no Render com o commit final e reabrir `/saude` antes da apresentação  
+- [x] Diagrama no relatório (seção 1)
+- [x] 5 perguntas com/sem RAG registradas (`saida_comparar_sem_rag.txt`)
+- [x] ≥ 10 testes documentados (seção 3 + anotações)
+- [x] Declaração específica de uso de IA (seção 4)
+- [x] Histórico dos dois integrantes conferido (seção 5)
+- [x] Merge de `alem-do-kit-consultas` na main
+- [x] Atualizar `links.txt` (hash `7ae493d`)
+- [ ] Redeploy no Render com o commit final e reabrir `/saude` antes da apresentação
+  - Bloqueio atual: Render sem acesso ao repo `ArcegoDanielz/...` (autorizar app Render na conta do dono do GitHub, depois Manual Deploy)
